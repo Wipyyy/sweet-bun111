@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сладкая Булочка — Пекарня</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #0e0d0c;
+      background-image:
+        radial-gradient(circle at 20% 10%, rgba(244, 162, 97, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(231, 111, 81, 0.10), transparent 45%);
+      color: #f5f2ed;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Фоновая анимация круассанов */
+    .croissant-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .croissant {
+      position: absolute;
+      bottom: -80px;
+      font-size: var(--size, 48px);
+      opacity: var(--opacity, 0.35);
+      filter: drop-shadow(0 0 12px rgba(244, 162, 97, 0.25));
+      animation: floatCroissant var(--dur, 22s) linear var(--delay, 0s) infinite;
+      will-change: transform;
+    }
+
+    @keyframes floatCroissant {
+      0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+      50% { transform: translate3d(var(--drift, 32px), -55vh, 0) rotate(180deg); }
+      100% { transform: translate3d(calc(var(--drift, 32px) * -0.5), -118vh, 0) rotate(360deg); }
+    }
+
+    header, main, .support-fab, .support-modal, .drawer-backdrop, .toast {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Шапка */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(14px);
+      background: rgba(14, 13, 12, 0.85);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .nav {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #f4a261;
+    }
+
+    .cart-badge {
+      background: rgba(244, 162, 97, 0.15);
+      border: 1px solid rgba(244, 162, 97, 0.45);
+      color: #f4a261;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .cart-badge:hover {
+      background: rgba(244, 162, 97, 0.28);
+      transform: scale(1.03);
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 56px 24px 100px;
+    }
+
+    /* Главный блок */
+    .hero {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 52px;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .tag {
+      display: inline-block;
+      background: rgba(244, 162, 97, 0.12);
+      color: #f4a261;
+      border: 1px solid rgba(244, 162, 97, 0.25);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 3.3rem;
+      line-height: 1.15;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #fff6ea 0%, #f4a261 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 1.1rem;
+      color: #b5aea6;
+    }
+
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.1rem;
+      color: #fff6ea;
+      margin-bottom: 10px;
+    }
+
+    .section-sub {
+      color: #a8a097;
+      font-size: 1rem;
+      margin-bottom: 24px;
+    }
+
+    /* Карусель меню */
+    .menu-section { margin-bottom: 72px; }
+
+    .carousel-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .carousel-track {
+      display: flex;
+      gap: 24px;
+      overflow-x: auto;
+      scroll-behavior: smooth;
+      scroll-snap-type: x proximity;
+      padding: 16px 4px 24px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .carousel-track::-webkit-scrollbar { display: none; }
+
+    .nav-arrow {
+      flex-shrink: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(28, 25, 23, 0.92);
+      border: 1px solid rgba(244, 162, 97, 0.45);
+      color: #f4a261;
+      font-size: 1.8rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+      z-index: 10;
+    }
+
+    .nav-arrow:hover {
+      background: #f4a261;
+      color: #141210;
+      transform: scale(1.08);
+      box-shadow: 0 0 20px rgba(244, 162, 97, 0.35);
+    }
+
+    .card {
+      flex: 0 0 320px;
+      scroll-snap-align: start;
+      background: rgba(28, 25, 23, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 22px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+        .card.active-card {
+      border-color: rgba(244, 162, 97, 0.65);
+      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55), 0 0 26px rgba(244, 162, 97, 0.16);
+    }
+
+
+    .card-img-wrap { position: relative; height: 215px; overflow: hidden; }
+    .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s ease; }
+    .card:hover .card-img-wrap img { transform: scale(1.07); }
+
+    .hit-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: rgba(14, 13, 12, 0.8);
+      backdrop-filter: blur(8px);
+      color: #f4a261;
+      border: 1px solid rgba(244, 162, 97, 0.4);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .card-body { padding: 22px; display: flex; flex-direction: column; flex-grow: 1; }
+    .card h3 { font-family: 'Playfair Display', serif; font-size: 1.45rem; color: #fff6ea; margin-bottom: 8px; }
+    .card p { color: #a8a097; font-size: 0.92rem; margin-bottom: 20px; flex-grow: 1; }
+    .card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .price { font-size: 1.28rem; font-weight: 700; color: #f4a261; }
+
+    .carousel-progress {
+      width: 100%;
+      max-width: 260px;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      margin: 12px auto 0;
+      overflow: hidden;
+    }
+
+    .carousel-progress-bar {
+      height: 100%;
+      width: 20%;
+      background: linear-gradient(90deg, #f4a261, #e76f51);
+      border-radius: 999px;
+      transition: width 0.15s ease-out;
+    }
+
+    .btn {
+      background: #f4a261;
+      color: #141210;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn:hover { background: #f7b57e; transform: translateY(-2px); }
+
+    /* О пекарне */
+    .about-box {
+      background: rgba(28, 25, 23, 0.82);
+      border: 1px solid rgba(244, 162, 97, 0.22);
+      border-radius: 24px;
+      padding: 36px 32px;
+      margin-bottom: 72px;
+    }
+
+    .about-text { color: #c8c1b8; font-size: 1.02rem; max-width: 820px; margin-bottom: 24px; }
+    .about-perks { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+
+    .perk {
+      background: rgba(14, 13, 12, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+
+    .perk strong { display: block; color: #f4a261; margin-bottom: 4px; font-size: 0.98rem; }
+    .perk span { color: #a8a097; font-size: 0.88rem; }
+
+    /* Повара */
+    .chefs-section { margin-bottom: 72px; }
+    .chefs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
+
+    .chef-card {
+      background: rgba(28, 25, 23, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 22px;
+      transition: border-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .chef-card:hover { border-color: rgba(244, 162, 97, 0.45); transform: translateY(-4px); }
+    .chef-header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+    .chef-photo { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(244, 162, 97, 0.55); flex-shrink: 0; }
+    .chef-info { flex-grow: 1; min-width: 0; }
+    .chef-name { font-size: 1.1rem; font-weight: 700; color: #fff6ea; display: block; }
+    .chef-role { color: #b5aea6; font-size: 0.84rem; }
+
+    .chef-rating {
+      background: rgba(244, 162, 97, 0.16);
+      color: #f4a261;
+      border: 1px solid rgba(244, 162, 97, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .chef-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .stat-val { display: block; font-weight: 700; color: #fff6ea; font-size: 0.98rem; }
+    .stat-lbl { display: block; color: #8f877e; font-size: 0.75rem; }
+
+    /* Карта пекарен по России */
+    .map-box {
+      background: rgba(28, 25, 23, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 24px;
+      padding: 32px;
+    }
+
+    .map-summary { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 20px; }
+
+    .map-kpi {
+      background: rgba(14, 13, 12, 0.65);
+      border: 1px solid rgba(244, 162, 97, 0.22);
+      border-radius: 14px;
+      padding: 12px 20px;
+    }
+
+    .map-kpi strong { display: block; font-size: 1.5rem; color: #f4a261; }
+    .map-kpi span { font-size: 0.82rem; color: #a8a097; }
+
+    .city-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+
+    .city-pill {
+      background: rgba(14, 13, 12, 0.75);
+      border: 1px solid rgba(244, 162, 97, 0.35);
+      color: #f5f2ed;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .city-pill:hover, .city-pill.active {
+      background: #f4a261;
+      color: #141210;
+      border-color: #f4a261;
+    }
+
+    #russia-leaflet-map {
+      width: 100%;
+      height: 430px;
+      border-radius: 18px;
+      border: 1px solid rgba(244, 162, 97, 0.3);
+      overflow: hidden;
+      background: #141210;
+    }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #1c1917;
+      color: #fff6ea;
+      border: 1px solid rgba(244, 162, 97, 0.45);
+    }
+
+    .bakery-marker {
+      width: 16px;
+      height: 16px;
+      background: #f4a261;
+      border: 2px solid #fff6ea;
+      border-radius: 50%;
+      box-shadow: 0 0 14px rgba(244, 162, 97, 0.85);
+    }
+
+    /* Поддержка */
+    .support-fab {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 250;
+      background: #f4a261;
+      color: #141210;
+      border: none;
+      padding: 13px 20px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(244, 162, 97, 0.35);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .support-fab:hover { background: #f7b57e; transform: translateY(-3px); }
+
+    .support-modal {
+      position: fixed;
+      right: 24px;
+      bottom: 84px;
+      width: 340px;
+      max-width: calc(100vw - 32px);
+      background: #1a1715;
+      border: 1px solid rgba(244, 162, 97, 0.4);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      z-index: 260;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .support-modal.open { display: flex; animation: fadeUp 0.25s ease both; }
+    .support-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 10px; }
+    .support-head strong { color: #f4a261; font-size: 1rem; }
+
+    .support-input, .support-textarea {
+      width: 100%;
+      background: #0e0d0c;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #fff6ea;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+
+    .support-textarea { min-height: 80px; resize: vertical; }
+
+    /* Корзина */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 300;
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer {
+      width: 100%;
+      max-width: 420px;
+      background: #171513;
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      height: 100%;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 18px;
+    }
+
+    .drawer-head h3 { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: #fff6ea; }
+
+    .close-btn {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #f5f2ed;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .cart-items { flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+    .cart-empty { color: #968e85; text-align: center; margin-top: 40px; }
+
+    .cart-row {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .cart-row-title { font-weight: 600; color: #fff6ea; font-size: 0.96rem; }
+    .cart-row-sub { color: #f4a261; font-size: 0.86rem; }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+
+    .qty-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(244, 162, 97, 0.4);
+      background: rgba(244, 162, 97, 0.12);
+      color: #f4a261;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .drawer-foot { border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 18px; margin-top: 16px; }
+    .total-line { display: flex; justify-content: space-between; font-size: 1.15rem; font-weight: 700; margin-bottom: 14px; color: #fff6ea; }
+
+    .checkout-input {
+      width: 100%;
+      background: #0e0d0c;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 11px 14px;
+      color: #fff6ea;
+      font-size: 0.92rem;
+      margin-bottom: 12px;
+    }
+
+    .btn-full { width: 100%; padding: 12px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: #231f1c;
+      color: #fff6ea;
+      border: 1px solid rgba(244, 162, 97, 0.5);
+      padding: 13px 22px;
+      border-radius: 14px;
+      font-size: 0.92rem;
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      z-index: 400;
+      pointer-events: none;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 680px) {
+      h1 { font-size: 2.3rem; }
+      .nav-arrow { width: 38px; height: 38px; font-size: 1.4rem; }
+      .card { flex: 0 0 270px; }
+      .about-box, .map-box { padding: 22px 18px; }
+      #russia-leaflet-map { height: 320px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="croissant-bg" aria-hidden="true">
+    <span class="croissant" style="left: 5%; --size: 48px; --opacity: 0.38; --dur: 22s; --delay: -2s; --drift: 36px;">🥐</span>
+    <span class="croissant" style="left: 16%; --size: 38px; --opacity: 0.28; --dur: 28s; --delay: -11s; --drift: -26px;">🥐</span>
+    <span class="croissant" style="left: 29%; --size: 56px; --opacity: 0.34; --dur: 25s; --delay: -6s; --drift: 24px;">🥐</span>
+    <span class="croissant" style="left: 44%; --size: 36px; --opacity: 0.26; --dur: 30s; --delay: -17s; --drift: -30px;">🥐</span>
+    <span class="croissant" style="left: 59%; --size: 52px; --opacity: 0.36; --dur: 23s; --delay: -4s; --drift: 28px;">🥐</span>
+    <span class="croissant" style="left: 72%; --size: 42px; --opacity: 0.30; --dur: 27s; --delay: -14s; --drift: -22px;">🥐</span>
+    <span class="croissant" style="left: 85%; --size: 54px; --opacity: 0.36; --dur: 21s; --delay: -9s; --drift: -34px;">🥐</span>
+    <span class="croissant" style="left: 93%; --size: 38px; --opacity: 0.28; --dur: 29s; --delay: -20s; --drift: 20px;">🥐</span>
+  </div>
+
+  <header>
+    <div class="nav">
+      <div class="logo">Сладкая Булочка</div>
+      <button class="cart-badge" onclick="openCart()">
+        <span>🛒 Корзина</span>
+        <span id="cart-count">0</span>
+        <span>·</span>
+        <span id="cart-total">0 ₽</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="tag">Печём с 6 утра каждый день</span>
+      <h1>Сладкая Булочка</h1>
+      <p class="subtitle">Свежая домашняя выпечка из печи — мягкое тесто, нормальная начинка и запах ванили на всю улицу.</p>
+    </section>
+
+    <section class="menu-section">
+      <h2 class="section-title">Наше меню</h2>
+      <p class="section-sub">Листай стрелками влево и вправо, выбирай что душе угодно.</p>
+
+      <div class="carousel-wrapper">
+        <button class="nav-arrow" onclick="scrollMenu(-1)" aria-label="Назад">‹</button>
+
+        <div class="carousel-track" id="menu-track">
+          <article class="card">
+            <div class="card-img-wrap">
+              <img src="https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=800&q=80" alt="Булочка с маком">
+              <span class="hit-badge">Хит продаж</span>
+            </div>
+            <div class="card-body">
+              <h3>Булочка с маком</h3>
+              <p>Пышное дрожжевое тесто, щедро набитое сладкой маковой начинкой с ванилью.</p>
+              <div class="card-footer">
+                <span class="price">120 ₽</span>
+                <button class="btn" onclick="addToCart('Булочка с маком', 120)">В корзину</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-img-wrap">
+              <img src="https://images.unsplash.com/photo-1576618148400-f54bed99fcfd?auto=format&fit=crop&w=800&q=80" alt="Кексы">
+              <span class="hit-badge">К кофе</span>
+            </div>
+            <div class="card-body">
+              <h3>Кексы</h3>
+              <p>Нежные ванильные и шоколадные кексы с воздушным сливочным кремом.</p>
+              <div class="card-footer">
+                <span class="price">150 ₽</span>
+                <button class="btn" onclick="addToCart('Кексы', 150)">В корзину</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-img-wrap">
+              <img src="https://images.unsplash.com/photo-1587314168485-3236d6710814?auto=format&fit=crop&w=800&q=80" alt="Ромовая баба">
+            </div>
+            <div class="card-body">
+              <h3>Ромовая баба</h3>
+              <p>Классика, пропитанная ароматным сиропом под сахарной глазурью и ягодами.</p>
+              <div class="card-footer">
+                <span class="price">180 ₽</span>
+                <button class="btn" onclick="addToCart('Ромовая баба', 180)">В корзину</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-img-wrap">
+              <img src="https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=800&q=80" alt="Круассан">
+              <span class="hit-badge">Свежий замес</span>
+            </div>
+            <div class="card-body">
+              <h3>Круассан сливочный</h3>
+              <p>Хрустящее слоёное тесто на масле 82.5% — тает во рту, крошится как надо.</p>
+              <div class="card-footer">
+                <span class="price">140 ₽</span>
+                <button class="btn" onclick="addToCart('Круассан сливочный', 140)">В корзину</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-img-wrap">
+              <img src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=800&q=80" alt="Синнабон">
+            </div>
+            <div class="card-body">
+              <h3>Синнабон с корицей</h3>
+              <p>Горячая сдоба с корицей и густым сырным кремом прямо сверху.</p>
+              <div class="card-footer">
+                <span class="price">210 ₽</span>
+                <button class="btn" onclick="addToCart('Синнабон с корицей', 210)">В корзину</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-img-wrap">
+              <img src="https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=800&q=80" alt="Ягодный штрудель">
+            </div>
+            <div class="card-body">
+              <h3>Ягодный штрудель</h3>
+              <p>Тонкое тесто, много сочной начинки из вишни и смородины без лишнего сахара.</p>
+              <div class="card-footer">
+                <span class="price">190 ₽</span>
+                <button class="btn" onclick="addToCart('Ягодный штрудель', 190)">В корзину</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-img-wrap">
+              <img src="https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=800&q=80" alt="Эклер">
+            </div>
+            <div class="card-body">
+              <h3>Шоколадный эклер</h3>
+              <p>Заварное тесто с нежным кремом и плотной тёмной шоколадной глазурью.</p>
+              <div class="card-footer">
+                <span class="price">160 ₽</span>
+                <button class="btn" onclick="addToCart('Шоколадный эклер', 160)">В корзину</button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <button class="nav-arrow" onclick="scrollMenu(1)" aria-label="Вперёд">›</button>
+      </div>
+
+      <div class="carousel-progress">
+        <div class="carousel-progress-bar" id="menu-progress"></div>
+      </div>
+    </section>
+
+    <section class="about-box">
+      <h2 class="section-title">О пекарне</h2>
+      <p class="about-text">
+        «Сладкая Булочка» — это сеть пекарен без конвейерной химозы и вчерашних витрин. Мы замешиваем тесто вручную, даём ему нормально созреть и выкатываем партии небольшими заходами, чтобы к тебе на стол попадало максимально свежее.
+      </p>
+      <div class="about-perks">
+        <div class="perk">
+          <strong>Сливочное масло 82.5%</strong>
+          <span>Никаких дешёвых заменителей и жирной плёнки во рту.</span>
+        </div>
+        <div class="perk">
+          <strong>Свежие замесы</strong>
+          <span>Новый заход каждые 2 часа с 06:00 до 21:00.</span>
+        </div>
+        <div class="perk">
+          <strong>Честный вес</strong>
+          <span>Не жмотим ни мак, ни сироп, ни крем сверху.</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="chefs-section">
+      <h2 class="section-title">Наши повара</h2>
+      <p class="section-sub">Команда, которая держит температуру в печах и не даёт тесту оседать.</p>
+
+      <div class="chefs-grid">
+        <article class="chef-card">
+          <div class="chef-header">
+            <img class="chef-photo" src="https://images.unsplash.com/photo-1583394293214-28ded15ee548?auto=format&fit=crop&w=300&q=80" alt="Артём Волков">
+            <div class="chef-info">
+              <span class="chef-name">Артём Волков</span>
+              <span class="chef-role">Шеф-пекарь · Сдоба и мак</span>
+            </div>
+            <span class="chef-rating">★ 4.97</span>
+          </div>
+          <div class="chef-stats">
+            <div><span class="stat-val">9 лет</span><span class="stat-lbl">стаж</span></div>
+            <div><span class="stat-val">420</span><span class="stat-lbl">шт / день</span></div>
+            <div><span class="stat-val">99.4%</span><span class="stat-lbl">без брака</span></div>
+          </div>
+        </article>
+
+        <article class="chef-card">
+          <div class="chef-header">
+            <img class="chef-photo" src="https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&w=300&q=80" alt="Елена Морозова">
+            <div class="chef-info">
+              <span class="chef-name">Елена Морозова</span>
+              <span class="chef-role">Кондитер · Кексы и кремы</span>
+            </div>
+            <span class="chef-rating">★ 4.95</span>
+          </div>
+          <div class="chef-stats">
+            <div><span class="stat-val">7 лет</span><span class="stat-lbl">стаж</span></div>
+            <div><span class="stat-val">310</span><span class="stat-lbl">шт / день</span></div>
+            <div><span class="stat-val">98.9%</span><span class="stat-lbl">без брака</span></div>
+          </div>
+        </article>
+
+        <article class="chef-card">
+          <div class="chef-header">
+            <img class="chef-photo" src="https://images.unsplash.com/photo-1566554273541-37a9ca77b91f?auto=format&fit=crop&w=300&q=80" alt="Денис Орлов">
+            <div class="chef-info">
+              <span class="chef-name">Денис Орлов</span>
+              <span class="chef-role">Мастер пропиток</span>
+            </div>
+            <span class="chef-rating">★ 4.91</span>
+          </div>
+          <div class="chef-stats">
+            <div><span class="stat-val">6 лет</span><span class="stat-lbl">стаж</span></div>
+            <div><span class="stat-val">260</span><span class="stat-lbl">шт / день</span></div>
+            <div><span class="stat-val">98.2%</span><span class="stat-lbl">без брака</span></div>
+          </div>
+        </article>
+
+        <article class="chef-card">
+          <div class="chef-header">
+            <img class="chef-photo" src="https://images.unsplash.com/photo-1595273670150-bd0c3c392e46?auto=format&fit=crop&w=300&q=80" alt="Марина Соколова">
+            <div class="chef-info">
+              <span class="chef-name">Марина Соколова</span>
+              <span class="chef-role">Тестовод · Закваски</span>
+            </div>
+            <span class="chef-rating">★ 4.89</span>
+          </div>
+          <div class="chef-stats">
+            <div><span class="stat-val">5 лет</span><span class="stat-lbl">стаж</span></div>
+            <div><span class="stat-val">500+</span><span class="stat-lbl">шт / день</span></div>
+            <div><span class="stat-val">97.8%</span><span class="stat-lbl">без брака</span></div>
+          </div>
+        </article>
+
+        <article class="chef-card">
+          <div class="chef-header">
+            <img class="chef-photo" src="https://images.unsplash.com/photo-1600565193348-f74bd3c7ccdf?auto=format&fit=crop&w=300&q=80" alt="Кирилл Громов">
+            <div class="chef-info">
+              <span class="chef-name">Кирилл Громов</span>
+              <span class="chef-role">Ночная смена · Утро</span>
+            </div>
+            <span class="chef-rating">★ 4.86</span>
+          </div>
+          <div class="chef-stats">
+            <div><span class="stat-val">4 года</span><span class="stat-lbl">стаж</span></div>
+            <div><span class="stat-val">340</span><span class="stat-lbl">шт / день</span></div>
+            <div><span class="stat-val">97.5%</span><span class="stat-lbl">без брака</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="map-box">
+      <h2 class="section-title">Наши пекарни по всей России</h2>
+      <p class="section-sub">Наводи на любую светящуюся точку или жми на город сверху, чтобы подлететь к пекарне.</p>
+
+      <div class="map-summary">
+        <div class="map-kpi"><strong>142</strong><span>пекарни открыто</span></div>
+        <div class="map-kpi"><strong>12</strong><span>крупных городов</span></div>
+        <div class="map-kpi"><strong>24/7</strong><span>ночные замесы</span></div>
+      </div>
+
+      <div class="city-pills" id="city-pills"></div>
+      <div id="russia-leaflet-map"></div>
+    </section>
+  </main>
+
+  <button class="support-fab" onclick="toggleSupport()">💬 Поддержка</button>
+
+  <div id="support-modal" class="support-modal">
+    <div class="support-head">
+      <strong>Поддержка пекарни</strong>
+      <button class="close-btn" onclick="toggleSupport()">✕</button>
+    </div>
+    <input id="sup-name" class="support-input" type="text" placeholder="Твоё имя">
+    <input id="sup-contact" class="support-input" type="text" placeholder="Телефон или Telegram">
+    <textarea id="sup-msg" class="support-textarea" placeholder="Опиши вопрос или проблему с заказом..."></textarea>
+    <button class="btn btn-full" onclick="sendSupport()">Отправить в поддержку</button>
+  </div>
+
+  <div id="cart-backdrop" class="drawer-backdrop" onclick="backdropClose(event)">
+    <aside class="drawer">
+      <div class="drawer-head">
+        <h3>Твоя корзина</h3>
+        <button class="close-btn" onclick="closeCart()">✕</button>
+      </div>
+      <div id="cart-items" class="cart-items"></div>
+      <div class="drawer-foot">
+        <div class="total-line">
+          <span>Итого:</span>
+          <span id="drawer-total">0 ₽</span>
+        </div>
+        <input id="customer-phone" class="checkout-input" type="tel" placeholder="Телефон для заказа (+7 999 000-00-00)">
+        <button class="btn btn-full" onclick="checkout()">Оформить заказ</button>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let cart = [];
+    let toastTimer;
+
+    const track = document.getElementById('menu-track');
+    const progressBar = document.getElementById('menu-progress');
+
+    function updateMenuProgress() {
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      const pct = maxScroll > 0 ? (track.scrollLeft / maxScroll) * 100 : 0;
+      progressBar.style.width = `${Math.max(18, pct)}%`;
+    }
+
+    function scrollMenu(direction) {
+      const card = track.querySelector('.card');
+      const step = card ? card.offsetWidth + 24 : 344;
+      track.scrollBy({ left: direction * step, behavior: 'smooth' });
+    }
+
+    track.addEventListener('scroll', updateMenuProgress, { passive: true });
+    window.addEventListener('resize', updateMenuProgress);
+    updateMenuProgress();
+
+    function addToCart(name, price) {
+      const existing = cart.find(item => item.name === name);
+      if (existing) existing.qty += 1;
+      else cart.push({ name, price, qty: 1 });
+      renderCart();
+      showToast('Добавлено: ' + name);
+    }
+
+    function changeQty(name, delta) {
+      const item = cart.find(i => i.name === name);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(i => i.name !== name);
+      renderCart();
+    }
+
+    function renderCart() {
+      const count = cart.reduce((sum, i) => sum + i.qty, 0);
+      const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      document.getElementById('cart-count').textContent = count;
+      document.getElementById('cart-total').textContent = total + ' ₽';
+      document.getElementById('drawer-total').textContent = total + ' ₽';
+
+      const container = document.getElementById('cart-items');
+      if (cart.length === 0) {
+        container.innerHTML = '<div class="cart-empty">Корзина пуста. Закинь что-нибудь из меню.</div>';
+        return;
+      }
+
+      container.innerHTML = cart.map(item => `
+        <div class="cart-row">
+          <div>
+            <div class="cart-row-title">${item.name}</div>
+            <div class="cart-row-sub">${item.price * item.qty} ₽</div>
+          </div>
+          <div class="qty-controls">
+            <button class="qty-btn" onclick="changeQty('${item.name}', -1)">−</button>
+            <span class="qty-num">${item.qty}</span>
+            <button class="qty-btn" onclick="changeQty('${item.name}', 1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openCart() {
+      renderCart();
+      document.getElementById('cart-backdrop').classList.add('open');
+    }
+
+    function closeCart() {
+      document.getElementById('cart-backdrop').classList.remove('open');
+    }
+
+    function backdropClose(e) {
+      if (e.target.id === 'cart-backdrop') closeCart();
+    }
+
+    function checkout() {
+      if (cart.length === 0) {
+        showToast('Сначала добавь выпечку в корзину');
+        return;
+      }
+      const phone = document.getElementById('customer-phone').value.trim();
+      if (phone.length < 6) {
+        showToast('Введи нормальный телефон');
+        return;
+      }
+      const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      cart = [];
+      document.getElementById('customer-phone').value = '';
+      renderCart();
+      closeCart();
+      showToast('Заказ на ' + total + ' ₽ принят!');
+    }
+
+    function toggleSupport() {
+      document.getElementById('support-modal').classList.toggle('open');
+    }
+
+    function sendSupport() {
+      const msg = document.getElementById('sup-msg').value.trim();
+      if (msg.length < 3) {
+        showToast('Напиши хоть пару слов в сообщении');
+        return;
+      }
+      document.getElementById('sup-name').value = '';
+      document.getElementById('sup-contact').value = '';
+      document.getElementById('sup-msg').value = '';
+      toggleSupport();
+      showToast('Сообщение улетело в поддержку — ответим скоро!');
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      toast.textContent = text;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+
+    renderCart();
+
+    const bakeries = [
+      { name: 'Москва', count: 38, address: 'ул. Пекарская, 14', coords: [55.7558, 37.6173] },
+      { name: 'Санкт-Петербург', count: 18, address: 'Невский пр., 84', coords: [59.9343, 30.3351] },
+      { name: 'Нижний Новгород', count: 8, address: 'ул. Большая Покровская, 29', coords: [56.2965, 43.9361] },
+      { name: 'Казань', count: 11, address: 'ул. Баумана, 52', coords: [55.7961, 49.1064] },
+      { name: 'Самара', count: 7, address: 'ул. Ленинградская, 41', coords: [53.1959, 50.1002] },
+      { name: 'Ростов-на-Дону', count: 9, address: 'ул. Большая Садовая, 73', coords: [47.2357, 39.7015] },
+      { name: 'Краснодар', count: 10, address: 'ул. Красная, 122', coords: [45.0355, 38.9753] },
+      { name: 'Пятигорск', count: 6, address: 'пр. Кирова, 33', coords: [44.0486, 43.0594] },
+      { name: 'Сочи', count: 5, address: 'ул. Навагинская, 18', coords: [43.5855, 39.7231] },
+      { name: 'Екатеринбург', count: 12, address: 'пр. Ленина, 49', coords: [56.8389, 60.6057] },
+      { name: 'Новосибирск', count: 10, address: 'Красный пр., 65', coords: [55.0084, 82.9357] },
+      { name: 'Владивосток', count: 8, address: 'ул. Светланская, 37', coords: [43.1155, 131.8855] }
+    ];
+
+    function initRussiaMap() {
+      const mapEl = document.getElementById('russia-leaflet-map');
+      const pillsWrap = document.getElementById('city-pills');
+      if (!mapEl) return;
+
+      if (typeof L === 'undefined') {
+        mapEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#f4a261;padding:20px;text-align:center;">Не удалось загрузить карту Leaflet. Проверь интернет и подключение скрипта в &lt;head&gt;.</div>';
+        return;
+      }
+
+      if (mapEl._leaflet_id) return;
+
+      const map = L.map(mapEl, {
+        center: [57.5, 68],
+        zoom: 3,
+        minZoom: 3,
+        maxZoom: 12
+      });
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd'
+      }).addTo(map);
+
+      if (pillsWrap) pillsWrap.innerHTML = '';
+
+      bakeries.forEach((city, idx) => {
+        const icon = L.divIcon({
+          className: '',
+          html: '<div class="bakery-marker"></div>',
+          iconSize: [16, 16],
+          iconAnchor: [8, 8]
+        });
+
+        const marker = L.marker(city.coords, { icon })
+          .addTo(map)
+          .bindPopup(`
+            <strong>${city.name}</strong><br>
+            Пекарен: <b>${city.count}</b><br>
+            <span style="opacity:.8">${city.address}</span>
+          `);
+
+        if (pillsWrap) {
+          const pill = document.createElement('button');
+          pill.className = 'city-pill' + (idx === 0 ? ' active' : '');
+          pill.textContent = `${city.name} · ${city.count}`;
+          pill.onclick = () => {
+            pillsWrap.querySelectorAll('.city-pill').forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            map.flyTo(city.coords, 7, { duration: 0.9 });
+            marker.openPopup();
+          };
+          pillsWrap.appendChild(pill);
+        }
+      });
+
+      setTimeout(() => map.invalidateSize(), 200);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initRussiaMap);
+    } else {
+      initRussiaMap();
+    }
+  </script>
+</body>
+</html>
